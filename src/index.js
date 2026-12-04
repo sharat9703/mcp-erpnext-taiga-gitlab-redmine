@@ -44,6 +44,7 @@ dotenv.config({ path: process.env.DEVFLOW_ENV_FILE || join(__dirname, '..', '.en
 const config = {
   erpnext: {
     url: process.env.ERPNEXT_URL,
+    sid: process.env.ERPNEXT_SID,
     username: process.env.ERPNEXT_USERNAME,
     password: process.env.ERPNEXT_PASSWORD,
     totpSecret: process.env.ERPNEXT_TOTP_SECRET
@@ -65,12 +66,13 @@ const config = {
 };
 
 // Validate required config
-if (!config.erpnext.url || !config.erpnext.username || !config.erpnext.password) {
-  console.error('Error: ERPNEXT_URL, ERPNEXT_USERNAME, and ERPNEXT_PASSWORD are required');
+if (!config.erpnext.url || !(config.erpnext.sid || (config.erpnext.username && config.erpnext.password))) {
+  console.error('Error: ERPNEXT_URL and either ERPNEXT_SID or ERPNEXT_USERNAME + ERPNEXT_PASSWORD are required');
   console.error('Set them in .env file or environment variables');
   console.error('');
   console.error('Example .env file:');
   console.error('  ERPNEXT_URL=https://your-erpnext-instance.com');
+  console.error('  ERPNEXT_SID=your-browser-sid-cookie  # when password login is disabled');
   console.error('  ERPNEXT_USERNAME=your-username');
   console.error('  ERPNEXT_PASSWORD=your-password');
   console.error('  ERPNEXT_TOTP_SECRET=your-totp-secret  # optional, for 2FA');

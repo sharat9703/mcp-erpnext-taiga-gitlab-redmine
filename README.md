@@ -51,8 +51,9 @@ TAIGA_PASS=your-password
 | Variable | Required | Default | What it is / where to get it |
 |----------|----------|---------|------------------------------|
 | `ERPNEXT_URL` | Yes | — | Base URL of your ERPNext/Frappe instance, no trailing path. |
-| `ERPNEXT_USERNAME` | Yes | — | ERPNext login, usually your email address. |
-| `ERPNEXT_PASSWORD` | Yes | — | Password for that ERPNext login. |
+| `ERPNEXT_SID` | Yes, unless username + password are set | — | ERPNext browser session cookie: log in to ERPNext in the browser, F12 → Application → Cookies → `sid`. Used instead of username/password, which ERPNext no longer accepts. Refresh it when it expires. |
+| `ERPNEXT_USERNAME` | Only without `ERPNEXT_SID` | — | ERPNext login, usually your email address. |
+| `ERPNEXT_PASSWORD` | Only without `ERPNEXT_SID` | — | Password for that ERPNext login. |
 | `ERPNEXT_TOTP_SECRET` | No | — | Base32 TOTP seed, only if your ERPNext enforces 2FA. Shown as the "manual entry" secret when you set up the authenticator app. |
 | `GITLAB_URL` | No | `https://gitlab.credenceanalytics.com` | Base URL of your GitLab instance. |
 | `GITLAB_TOKEN` | No | — | Personal access token with `api` (or at least `read_api`) scope: GitLab → User Settings → Access Tokens. |
@@ -255,11 +256,11 @@ Read-only endpoints exposed alongside the tools:
 
 ## Troubleshooting
 
-**Server exits immediately with "ERPNEXT_URL, ERPNEXT_USERNAME, and ERPNEXT_PASSWORD are required".**
+**Server exits immediately with "ERPNEXT_URL and either ERPNEXT_SID or ERPNEXT_USERNAME + ERPNEXT_PASSWORD are required".**
 The `.env` file is missing or not in the repository root. It is loaded from the package root (next to `package.json`), not from the client's working directory. Either move it there or pass the values in the client's `env` block.
 
 **ERPNext login fails / 401.**
-Run `erpnext_login` explicitly and read the error. If the account has 2FA enabled, `ERPNEXT_TOTP_SECRET` must be the Base32 seed — not a 6-digit code. Check that `ERPNEXT_URL` has no trailing slash or path segment.
+Run `erpnext_login` explicitly and read the error. "Login with username and password is not allowed" means the server has password login disabled: set `ERPNEXT_SID`. "ERPNEXT_SID expired or invalid" means the browser session ended: log in to ERPNext again and copy the new `sid` cookie. If the account has 2FA enabled, `ERPNEXT_TOTP_SECRET` must be the Base32 seed — not a 6-digit code. Check that `ERPNEXT_URL` has no trailing slash or path segment.
 
 **Redmine tools return an error about the API key.**
 `REDMINE_API_KEY` is unset or lacks permission. Creating and updating issues needs write access on the target project; a read-only key will fail only on those tools.
