@@ -3,13 +3,16 @@ import { wrapper } from 'axios-cookiejar-support';
 import { CookieJar } from 'tough-cookie';
 import { authenticator } from 'otplib';
 
+const SID_EXPIRED = 'ERPNEXT_SID expired or invalid: log in to ERPNext in the browser, copy the "sid" cookie (F12 -> Application -> Cookies) and set it as ERPNEXT_SID in the devflow .env';
+
 /**
  * ERPNext API Client with session-based authentication
- * Supports password login with optional TOTP 2FA
+ * Uses a browser session cookie (ERPNEXT_SID) when set, else password login with optional TOTP 2FA
  */
 export class ERPNextClient {
   constructor(config) {
     this.baseUrl = config.url.replace(/\/$/, '');
+    this.sid = config.sid;
     this.username = config.username;
     this.password = config.password;
     this.totpSecret = config.totpSecret;
@@ -42,9 +45,32 @@ export class ERPNextClient {
   }
 
   /**
-   * Login to ERPNext with username/password and optional TOTP
+   * Reuse a browser session: ERPNext no longer allows username/password login
+   */
+  async sidLogin() {
+    this.cookieJar.setCookieSync(`sid=${this.sid}`, this.baseUrl);
+    const who = await this.client.get('/api/method/frappe.auth.get_logged_user', { validateStatus: () => true });
+    const user = who.data?.message;
+    if (who.status !== 200 || !user || user === 'Guest') {
+      throw new Error(SID_EXPIRED);
+    }
+    const app = await this.client.get('/app', { headers: { Accept: 'text/html' }, responseType: 'text', validateStatus: () => true });
+    const csrf = String(app.data).match(/csrf_token\s*=\s*["']([^"']+)["']/);
+    if (app.status !== 200 || !csrf) {
+      throw new Error(SID_EXPIRED);
+    }
+    this.client.defaults.headers.common['X-Frappe-CSRF-Token'] = csrf[1];
+    this.isAuthenticated = true;
+    return { success: true, user };
+  }
+
+  /**
+   * Login to ERPNext with the session cookie, else username/password and optional TOTP
    */
   async login() {
+    if (this.sid) {
+      return await this.sidLogin();
+    }
     try {
       // Step 1: Initial login request
       const loginResponse = await this.client.post('/api/method/login', {
